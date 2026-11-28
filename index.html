@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="FitLog">
+  <meta name="theme-color" id="meta-theme-color" content="#f5f5f7">
+  <title>FitLog — Трекер тренировок</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('fitlog_theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var theme = saved || (prefersDark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+        var meta = document.getElementById('meta-theme-color');
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#000000' : '#f5f5f7');
+        var statusMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+        if (statusMeta) statusMeta.setAttribute('content', theme === 'dark' ? 'black-translucent' : 'default');
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <!-- Splash Screen -->
+  <div id="splash-screen" class="splash-screen">
+    <div class="splash-inner">
+      <img src="icon.png" alt="FitLog" class="splash-icon">
+      <div class="splash-title">FitLog</div>
+      <div id="splash-spinner" class="spinner" aria-label="Загрузка"></div>
+      <div id="splash-error" class="splash-error hidden">
+        <p class="splash-error-text">Сервер не отвечает дольше 8 секунд. Проверьте соединение или войдите заново.</p>
+        <div class="splash-error-actions">
+          <button type="button" id="btn-splash-retry" class="btn btn-primary">Повторить</button>
+          <button type="button" id="btn-splash-reset" class="btn btn-secondary">Сбросить вход</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auth Screen -->
+  <div id="auth-screen" class="auth-screen hidden">
+    <div class="auth-container">
+      <div class="auth-brand">
+        <img src="icon.png" alt="FitLog" class="auth-logo">
+        <h1 class="auth-title">FitLog</h1>
+        <p class="auth-subtitle">Личный трекер тренировок и прогресса</p>
+      </div>
+      <div class="card auth-card">
+        <div class="segmented" id="auth-tabs" role="tablist">
+          <div class="segmented-pill" id="auth-tab-pill"></div>
+          <button type="button" class="segmented-btn active" data-auth-mode="login" role="tab" aria-selected="true">Вход</button>
+          <button type="button" class="segmented-btn" data-auth-mode="register" role="tab" aria-selected="false">Регистрация</button>
+        </div>
+        <form id="auth-form" class="auth-form" novalidate>
+          <div class="field hidden" id="auth-name-field">
+            <label for="auth-name">Имя</label>
+            <input type="text" id="auth-name" placeholder="Например, Артём" autocomplete="name">
+          </div>
+          <div class="field">
+            <label for="auth-email">Почта</label>
+            <input type="email" id="auth-email" placeholder="name@example.com" autocomplete="email" required>
+          </div>
+          <div class="field">
+            <label for="auth-password">Пароль</label>
+            <input type="password" id="auth-password" placeholder="Минимум 6 символов" autocomplete="current-password" required>
+          </div>
+          <div id="auth-notice" class="notice hidden"></div>
+          <button type="submit" id="auth-submit-btn" class="btn btn-primary btn-block">Войти</button>
+        </form>
+        <div id="demo-badge-hint" class="demo-hint hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- App Shell -->
+  <div id="app-shell" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <button type="button" id="btn-menu" class="icon-circle-btn" aria-label="Меню" aria-expanded="false"></button>
+          <div id="top-dropdown" class="glass-dropdown hidden" role="menu">
+            <button type="button" class="dropdown-item" data-nav="profile" role="menuitem">
+              <span class="dropdown-icon" data-icon="user"></span>
+              <span>Профиль</span>
+            </button>
+            <button type="button" class="dropdown-item" data-nav="bug" role="menuitem">
+              <span class="dropdown-icon" data-icon="bug"></span>
+              <span>Отправить баг</span>
+            </button>
+          </div>
+        </div>
+        <div class="topbar-center">
+          <img src="icon.png" alt="FitLog" class="topbar-icon">
+          <span class="topbar-title">FitLog</span>
+        </div>
+        <div class="topbar-right">
+          <button type="button" id="btn-theme" class="icon-circle-btn" aria-label="Сменить тему"></button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <section id="view-workouts" class="view-section active" aria-label="Тренировки"></section>
+      <section id="view-progress" class="view-section hidden" aria-label="Прогресс"></section>
+      <section id="view-profile" class="view-section hidden" aria-label="Профиль"></section>
+      <section id="view-bug" class="view-section hidden" aria-label="Отправить баг"></section>
+    </main>
+
+    <!-- Floating Glass Bottom Dock -->
+    <nav class="bottom-dock-wrap" aria-label="Основная навигация">
+      <div class="bottom-dock" id="bottom-dock">
+        <div class="dock-pill" id="dock-pill"></div>
+        <button type="button" class="dock-btn active" data-tab="workouts">
+          <span class="dock-icon" data-icon="dumbbell"></span>
+          <span class="dock-label">Тренировки</span>
+        </button>
+        <button type="button" class="dock-btn" data-tab="progress">
+          <span class="dock-icon" data-icon="chart"></span>
+          <span class="dock-label">Прогресс</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Centered Modal -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-header">
+        <h2 id="modal-title" class="modal-title"></h2>
+        <button type="button" id="modal-close" class="icon-circle-btn icon-circle-sm" aria-label="Закрыть"></button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Smooth Photo Lightbox -->
+  <div id="lightbox" class="lightbox hidden" aria-hidden="true">
+    <button type="button" id="lightbox-close" class="lightbox-close" aria-label="Закрыть фото"></button>
+    <img id="lightbox-img" src="" alt="Просмотр фото" class="lightbox-img">
+    <div id="lightbox-caption" class="lightbox-caption"></div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/profile.js"></script>
+  <script src="js/workouts.js"></script>
+  <script src="js/progress.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
