@@ -1,6 +1,6 @@
 window.FitLogConfig = {
-  SUPABASE_URL: 'https://YOUR_PROJECT_ID.supabase.co',
-  SUPABASE_ANON_KEY: 'YOUR_SUPABASE_ANON_KEY',
+  SUPABASE_URL: 'https://izbayhjruoqrcyyfrhdx.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_-VEBzCHjzpBHk0o8u__Iag_6u6KYPN5',
   SUPABASE_TIMEOUT_MS: 8000,
   STORAGE_BUCKET: 'fitlog-media',
   APP_VERSION: '1.0.0',
@@ -37,8 +37,8 @@ window.FitLogConfig = {
   DEFAULT_PROGRAM: [
     {
       id: 'day-1',
-      title: 'Пн · Спина и бицепс',
-      focus: 'Ширина спины, толщина и руки',
+      title: 'Пн',
+      focus: 'Спина и бицепс',
       exercises: [
         { id: 'ex-101', name: 'Подтягивания широким хватом', muscle_group: 'Спина', target_sets: 4, target_reps: '6-10', rest_sec: 120, sets_data: [{ weight: 0, reps: 8, done: false }, { weight: 0, reps: 8, done: false }, { weight: 0, reps: 7, done: false }, { weight: 0, reps: 7, done: false }] },
         { id: 'ex-102', name: 'Тяга гантели одной рукой в наклоне', muscle_group: 'Спина', target_sets: 4, target_reps: '10-12', rest_sec: 90, sets_data: [{ weight: 10, reps: 12, done: false }, { weight: 10, reps: 12, done: false }, { weight: 10, reps: 10, done: false }, { weight: 10, reps: 10, done: false }] },
@@ -48,8 +48,8 @@ window.FitLogConfig = {
     },
     {
       id: 'day-2',
-      title: 'Вт · Грудь и плечи',
-      focus: 'Средние дельты, верх груди, трицепс',
+      title: 'Вт',
+      focus: 'Грудь и плечи',
       exercises: [
         { id: 'ex-201', name: 'Отжимания с рюкзаком', muscle_group: 'Грудь', target_sets: 4, target_reps: '10-15', rest_sec: 90, sets_data: [{ weight: 6, reps: 15, done: false }, { weight: 6, reps: 14, done: false }, { weight: 6, reps: 12, done: false }, { weight: 6, reps: 12, done: false }] },
         { id: 'ex-202', name: 'Жим гантелей стоя', muscle_group: 'Плечи', target_sets: 4, target_reps: '8-12', rest_sec: 90, sets_data: [{ weight: 8, reps: 10, done: false }, { weight: 8, reps: 10, done: false }, { weight: 8, reps: 9, done: false }, { weight: 8, reps: 9, done: false }] },
@@ -58,8 +58,8 @@ window.FitLogConfig = {
     },
     {
       id: 'day-3',
-      title: 'Чт · Ноги и пресс',
-      focus: 'Сила ног и проработка кора',
+      title: 'Чт',
+      focus: 'Ноги и пресс',
       exercises: [
         { id: 'ex-301', name: 'Болгарские сплит-приседания', muscle_group: 'Ноги', target_sets: 4, target_reps: '10-12', rest_sec: 90, sets_data: [{ weight: 8, reps: 12, done: false }, { weight: 8, reps: 12, done: false }, { weight: 8, reps: 10, done: false }, { weight: 8, reps: 10, done: false }] },
         { id: 'ex-302', name: 'Румынская тяга с гантелями', muscle_group: 'Ноги', target_sets: 3, target_reps: '10-12', rest_sec: 90, sets_data: [{ weight: 10, reps: 12, done: false }, { weight: 10, reps: 12, done: false }, { weight: 10, reps: 12, done: false }] },
@@ -69,8 +69,8 @@ window.FitLogConfig = {
     },
     {
       id: 'day-4',
-      title: 'Пт · Выносливость',
-      focus: 'Интервальный бег и круговая работа',
+      title: 'Пт',
+      focus: 'Выносливость и кор',
       exercises: [
         { id: 'ex-401', name: 'Круговой комплекс (турник + пол)', muscle_group: 'Выносливость', target_sets: 4, target_reps: '1 круг', rest_sec: 90, sets_data: [{ weight: 0, reps: 1, done: false }, { weight: 0, reps: 1, done: false }, { weight: 0, reps: 1, done: false }, { weight: 0, reps: 1, done: false }] },
         { id: 'ex-402', name: 'Планка на предплечьях (сек)', muscle_group: 'Пресс', target_sets: 3, target_reps: '45-60', rest_sec: 45, sets_data: [{ weight: 0, reps: 50, done: false }, { weight: 0, reps: 50, done: false }, { weight: 0, reps: 45, done: false }] }
@@ -78,8 +78,8 @@ window.FitLogConfig = {
     },
     {
       id: 'day-5',
-      title: 'Сб · Спина (объём)',
-      focus: 'Повторная стимуляция широчайших',
+      title: 'Сб',
+      focus: 'Спина (объём)',
       exercises: [
         { id: 'ex-501', name: 'Подтягивания классическим хватом', muscle_group: 'Спина', target_sets: 3, target_reps: '7-10', rest_sec: 90, sets_data: [{ weight: 0, reps: 9, done: false }, { weight: 0, reps: 8, done: false }, { weight: 0, reps: 8, done: false }] },
         { id: 'ex-502', name: 'Тяга двух гантелей в наклоне', muscle_group: 'Спина', target_sets: 3, target_reps: '12-15', rest_sec: 90, sets_data: [{ weight: 10, reps: 15, done: false }, { weight: 10, reps: 14, done: false }, { weight: 10, reps: 12, done: false }] },

@@ -81,7 +81,6 @@ window.FitLogWorkouts = (function () {
     var state = FitLogAPI.getDemoState();
     state.days = days;
     FitLogAPI.saveDemoState(state);
-    if (onDataChangeCb) onDataChangeCb();
   }
 
   function formatTime(sec) {
@@ -131,15 +130,40 @@ window.FitLogWorkouts = (function () {
     return 'badge-blue';
   }
 
+  function getDayCompletion(day) {
+    var total = 0;
+    var done = 0;
+    if (day && day.exercises) {
+      day.exercises.forEach(function (ex) {
+        (ex.sets_data || []).forEach(function (st) {
+          total += 1;
+          if (st.done) done += 1;
+        });
+      });
+    }
+    return { total: total, done: done, pct: total ? Math.round((done / total) * 100) : 0 };
+  }
+
   function render() {
     var root = document.getElementById('view-workouts');
     if (!root) return;
     var day = getActiveDay();
+    var comp = getDayCompletion(day);
 
     var daysHtml = days.map(function (d) {
       var active = day && d.id === day.id ? ' active' : '';
       return '<button type="button" class="day-pill' + active + '" data-day-id="' + escapeAttr(d.id) + '">' + escapeHtml(d.title) + '</button>';
-    }).join('') + '<button type="button" class="day-pill" id="btn-add-day" title="Добавить день">+ День</button>';
+    }).join('') + '<button type="button" class="day-pill" id="btn-add-day" title="Добавить день">+</button>';
+
+    var summaryHtml = day
+      ? '<div class="card workout-summary">' +
+        '  <div class="workout-summary-top">' +
+        '    <span class="workout-summary-title">' + escapeHtml(day.focus || day.title) + '</span>' +
+        '    <span class="workout-summary-count" id="day-comp-count">' + comp.done + ' / ' + comp.total + '</span>' +
+        '  </div>' +
+        '  <div class="progress-track"><div class="progress-fill" id="day-comp-fill" style="width:' + comp.pct + '%;"></div></div>' +
+        '</div>'
+      : '';
 
     var timerHtml =
       '<div class="card timer-card">' +
@@ -185,7 +209,7 @@ window.FitLogWorkouts = (function () {
           '      <h3 class="exercise-title">' + escapeHtml(ex.name) + '</h3>' +
           '      <div class="exercise-meta">' +
           '        <span class="badge ' + getMuscleBadgeClass(ex.muscle_group) + '">' + escapeHtml(ex.muscle_group) + '</span> ' +
-          '        <span>' + ex.target_sets + ' × ' + escapeHtml(ex.target_reps) + ' · отдых ' + ex.rest_sec + 'с</span>' +
+          '        <span>' + ex.target_sets + ' × ' + escapeHtml(ex.target_reps) + '</span>' +
           '      </div>' +
           '    </div>' +
           '    <div class="exercise-controls">' +
@@ -196,9 +220,9 @@ window.FitLogWorkouts = (function () {
           '  </div>' +
           '  <div class="set-row" style="font-size:11px;color:var(--text-secondary);font-weight:600;">' +
           '    <span style="text-align:center;">#</span>' +
-          '    <span style="text-align:center;">Вес (кг)</span>' +
+          '    <span style="text-align:center;">Вес, кг</span>' +
           '    <span style="text-align:center;">Повторы</span>' +
-          '    <span></span>' +
+          '    <span style="text-align:center;">✓</span>' +
           '  </div>' +
           '  <div class="sets-list">' + setsRows + '</div>' +
           '</article>'
@@ -212,11 +236,20 @@ window.FitLogWorkouts = (function () {
       '  <button type="button" class="btn btn-primary btn-sm" id="btn-add-exercise">' + FitLogConfig.ICONS.plus + '<span>Упражнение</span></button>' +
       '</div>' +
       '<div class="day-scroll">' + daysHtml + '</div>' +
+      summaryHtml +
       timerHtml +
-      (day && day.focus ? '<div class="exercise-meta" style="padding:0 4px;">' + escapeHtml(day.focus) + '</div>' : '') +
       exHtml;
 
     bindEvents();
+  }
+
+  function updateSummaryBar() {
+    var day = getActiveDay();
+    var comp = getDayCompletion(day);
+    var cnt = document.getElementById('day-comp-count');
+    var fill = document.getElementById('day-comp-fill');
+    if (cnt) cnt.textContent = comp.done + ' / ' + comp.total;
+    if (fill) fill.style.width = comp.pct + '%';
   }
 
   function bindEvents() {
@@ -259,7 +292,7 @@ window.FitLogWorkouts = (function () {
           ex.sets_data[idx][field] = next;
           var inp = btn.parentElement.querySelector('.set-input');
           if (inp) inp.value = next;
-          saveExerciseSets(ex);
+          saveExerciseSets(ex, false);
         }
       });
     });
@@ -275,7 +308,7 @@ window.FitLogWorkouts = (function () {
         var ex = day && day.exercises.find(function (e) { return e.id === exId; });
         if (ex && ex.sets_data[idx]) {
           ex.sets_data[idx][field] = val;
-          saveExerciseSets(ex);
+          saveExerciseSets(ex, false);
         }
       });
     });
@@ -289,10 +322,11 @@ window.FitLogWorkouts = (function () {
         if (ex && ex.sets_data[idx]) {
           ex.sets_data[idx].done = !ex.sets_data[idx].done;
           btn.classList.toggle('done', ex.sets_data[idx].done);
+          updateSummaryBar();
           if (ex.sets_data[idx].done) {
             startTimer(ex.rest_sec || 90);
           }
-          saveExerciseSets(ex);
+          saveExerciseSets(ex, true);
         }
       });
     });
@@ -312,16 +346,20 @@ window.FitLogWorkouts = (function () {
     });
   }
 
-  async function saveExerciseSets(ex) {
+  async function saveExerciseSets(ex, syncAutoProgress) {
     if (FitLogConfig.isDemoMode()) {
       persistDemo();
-      return;
+    } else {
+      try {
+        var client = await FitLogAPI.initClient();
+        await client.from('exercises').update({ sets_data: ex.sets_data }).eq('id', ex.id);
+      } catch (e) {}
     }
-    try {
-      var client = await FitLogAPI.initClient();
-      await client.from('exercises').update({ sets_data: ex.sets_data }).eq('id', ex.id);
-      if (onDataChangeCb) onDataChangeCb();
-    } catch (e) {}
+    if (syncAutoProgress && typeof FitLogProgress !== 'undefined' && FitLogProgress.recordWorkoutActivity) {
+      await FitLogProgress.recordWorkoutActivity(getStats());
+    } else if (onDataChangeCb) {
+      onDataChangeCb();
+    }
   }
 
   async function moveExercise(exId, dir) {
@@ -348,11 +386,11 @@ window.FitLogWorkouts = (function () {
   function openAddDayModal() {
     var html =
       '<form id="add-day-form">' +
-      '  <div class="field"><label for="day-title">Название дня</label><input type="text" id="day-title" placeholder="Например, Вс · Кардио" required></div>' +
-      '  <div class="field"><label for="day-focus">Фокус</label><input type="text" id="day-focus" placeholder="Лёгкая выносливость и пресс"></div>' +
+      '  <div class="field"><label for="day-title">День (коротко)</label><input type="text" id="day-title" placeholder="Например, Вс" required></div>' +
+      '  <div class="field"><label for="day-focus">Фокус тренировки</label><input type="text" id="day-focus" placeholder="Лёгкая выносливость и пресс"></div>' +
       '  <button type="submit" class="btn btn-primary btn-block">Добавить день</button>' +
       '</form>';
-    FitLogMain.openModal('Новый день тренировок', html);
+    FitLogMain.openModal('Новый день', html);
     document.getElementById('add-day-form').addEventListener('submit', async function (e) {
       e.preventDefault();
       var title = document.getElementById('day-title').value.trim();
@@ -475,15 +513,29 @@ window.FitLogWorkouts = (function () {
   function getStats() {
     var backSets = 0;
     var doneSets = 0;
+    var volumeKg = 0;
+    var maxPullups = 0;
     days.forEach(function (d) {
       (d.exercises || []).forEach(function (ex) {
         if (ex.muscle_group === 'Спина') backSets += (ex.sets_data || []).length;
+        var isPullup = (ex.name || '').toLowerCase().includes('подтягиван');
         (ex.sets_data || []).forEach(function (st) {
-          if (st.done) doneSets += 1;
+          if (st.done) {
+            doneSets += 1;
+            var w = parseFloat(st.weight) || 0;
+            var r = parseInt(st.reps, 10) || 0;
+            volumeKg += w * r;
+            if (isPullup && r > maxPullups) maxPullups = r;
+          }
         });
       });
     });
-    return { backSets: backSets, doneSets: doneSets };
+    return {
+      backSets: backSets,
+      doneSets: doneSets,
+      volumeKg: Math.round(volumeKg * 10) / 10,
+      maxPullups: maxPullups
+    };
   }
 
   function escapeHtml(str) {

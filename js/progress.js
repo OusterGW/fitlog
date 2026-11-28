@@ -15,16 +15,87 @@ window.FitLogProgress = (function () {
     render();
   }
 
+  async function recordWorkoutActivity(stats) {
+    var today = new Date().toISOString().slice(0, 10);
+    var existing = logs.find(function (l) { return l.log_date === today; });
+
+    if (FitLogConfig.isDemoMode()) {
+      var state = FitLogAPI.getDemoState();
+      logs = state.progress || [];
+      existing = logs.find(function (l) { return l.log_date === today; });
+      if (existing) {
+        existing.completed_sets = stats.doneSets;
+        existing.volume_kg = stats.volumeKg;
+        if (stats.maxPullups > (existing.pullups_max || 0)) existing.pullups_max = stats.maxPullups;
+        if (!existing.note || existing.note.startsWith('Авто:')) {
+          existing.note = 'Авто: ' + stats.doneSets + ' подх. · ' + stats.volumeKg + ' кг';
+        }
+      } else {
+        logs.push({
+          id: 'p-' + Date.now(),
+          log_date: today,
+          weight_kg: null,
+          pullups_max: stats.maxPullups || null,
+          completed_sets: stats.doneSets,
+          volume_kg: stats.volumeKg,
+          photo_url: '',
+          note: 'Авто: ' + stats.doneSets + ' подх. · ' + stats.volumeKg + ' кг'
+        });
+      }
+      state.progress = logs;
+      FitLogAPI.saveDemoState(state);
+      render();
+      return;
+    }
+
+    try {
+      var client = await FitLogAPI.initClient();
+      var ses = await client.auth.getSession();
+      var uid = ses.data && ses.data.session && ses.data.session.user.id;
+      if (!uid) return;
+
+      if (existing) {
+        var nextPullups = Math.max(existing.pullups_max || 0, stats.maxPullups || 0) || null;
+        var nextNote = (!existing.note || existing.note.startsWith('Авто:'))
+          ? ('Авто: ' + stats.doneSets + ' подх. · ' + stats.volumeKg + ' кг')
+          : existing.note;
+        var up = await client.from('progress_logs').update({
+          completed_sets: stats.doneSets,
+          volume_kg: stats.volumeKg,
+          pullups_max: nextPullups,
+          note: nextNote
+        }).eq('id', existing.id).select().single();
+        if (!up.error && up.data) {
+          Object.assign(existing, up.data);
+        }
+      } else {
+        var ins = await client.from('progress_logs').insert({
+          user_id: uid,
+          log_date: today,
+          completed_sets: stats.doneSets,
+          volume_kg: stats.volumeKg,
+          pullups_max: stats.maxPullups || null,
+          note: 'Авто: ' + stats.doneSets + ' подх. · ' + stats.volumeKg + ' кг'
+        }).select().single();
+        if (!ins.error && ins.data) logs.push(ins.data);
+      }
+      render();
+    } catch (e) {}
+  }
+
   function render() {
     var root = document.getElementById('view-progress');
     if (!root) return;
 
-    var latest = logs.length ? logs[logs.length - 1] : null;
+    var weightEntries = logs.filter(function (l) { return l.weight_kg !== null && l.weight_kg !== undefined; });
+    var latestWeight = weightEntries.length ? weightEntries[weightEntries.length - 1].weight_kg : 60.0;
     var wStats = FitLogWorkouts.getStats();
-    var currentWeight = latest && latest.weight_kg ? latest.weight_kg + ' кг' : '60.0 кг';
-    var maxPullups = latest && latest.pullups_max ? latest.pullups_max + ' раз' : '—';
 
-    var chartSvg = buildChartSvg(logs);
+    var bestPullups = logs.reduce(function (acc, l) {
+      return Math.max(acc, l.pullups_max || 0);
+    }, wStats.maxPullups || 0);
+
+    var chartSvg = buildChartSvg(weightEntries);
     var photos = logs.filter(function (l) { return !!l.photo_url; });
     var photosHtml = photos.length
       ? '<div class="photo-grid">' + photos.map(function (p) {
@@ -33,13 +104,17 @@ window.FitLogProgress = (function () {
       : '<p class="exercise-meta" style="margin:6px 0 0;">Добавьте фото при замере — оно сожмётся и откроется в плавном лайтбоксе по клику.</p>';
 
     var historyHtml = logs.slice().reverse().map(function (item) {
+      var badgeText = item.weight_kg ? (item.weight_kg + ' кг') : ((item.completed_sets || 0) + ' подх.');
       return (
         '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:0.5px solid var(--separator);">' +
         '  <div>' +
         '    <div style="font-size:14px;font-weight:600;">' + escapeHtml(item.log_date) + (item.note ? ' · ' + escapeHtml(item.note) : '') + '</div>' +
-        '    <div class="exercise-meta">' + (item.pullups_max ? 'Подтягивания: ' + item.pullups_max : '') + '</div>' +
+        '    <div class="exercise-meta">' +
+        (item.pullups_max ? 'Подтягивания: ' + item.pullups_max + ' ' : '') +
+        (item.volume_kg ? '· Тоннаж: ' + item.volume_kg + ' кг' : '') +
+        '    </div>' +
         '  </div>' +
-        '  <span class="badge badge-blue">' + (item.weight_kg ? item.weight_kg + ' кг' : 'Фото') + '</span>' +
+        '  <span class="badge badge-blue">' + escapeHtml(badgeText) + '</span>' +
         '</div>'
       );
     }).join('');
@@ -50,10 +125,10 @@ window.FitLogProgress = (function () {
       '  <button type="button" class="btn btn-primary btn-sm" id="btn-add-progress">' + FitLogConfig.ICONS.plus + '<span>Замер</span></button>' +
       '</div>' +
       '<div class="stats-grid">' +
-      '  <div class="card stat-card"><div class="stat-label">Текущий вес</div><div class="stat-value">' + escapeHtml(currentWeight) + '</div></div>' +
-      '  <div class="card stat-card"><div class="stat-label">Подходов на спину</div><div class="stat-value">' + wStats.backSets + ' / нед</div></div>' +
-      '  <div class="card stat-card"><div class="stat-label">Макс. подтягивания</div><div class="stat-value">' + escapeHtml(maxPullups) + '</div></div>' +
+      '  <div class="card stat-card"><div class="stat-label">Текущий вес</div><div class="stat-value">' + latestWeight + ' кг</div></div>' +
       '  <div class="card stat-card"><div class="stat-label">Выполнено подходов</div><div class="stat-value">' + wStats.doneSets + '</div></div>' +
+      '  <div class="card stat-card"><div class="stat-label">Тоннаж сегодня</div><div class="stat-value">' + wStats.volumeKg + ' кг</div></div>' +
+      '  <div class="card stat-card"><div class="stat-label">Макс. подтягивания</div><div class="stat-value">' + (bestPullups || '—') + '</div></div>' +
       '</div>' +
       '<div class="card">' +
       '  <h3 class="exercise-title">Динамика веса (кг)</h3>' +
@@ -64,7 +139,7 @@ window.FitLogProgress = (function () {
       photosHtml +
       '</div>' +
       '<div class="card">' +
-      '  <h3 class="exercise-title" style="margin-bottom:6px;">История замеров</h3>' +
+      '  <h3 class="exercise-title" style="margin-bottom:6px;">История (авто + замеры)</h3>' +
       (historyHtml || '<p class="exercise-meta">Замеров пока нет.</p>') +
       '</div>';
 
@@ -76,8 +151,7 @@ window.FitLogProgress = (function () {
     });
   }
 
-  function buildChartSvg(items) {
-    var weightLogs = items.filter(function (i) { return typeof i.weight_kg === 'number' || (i.weight_kg && !isNaN(parseFloat(i.weight_kg))); });
+  function buildChartSvg(weightLogs) {
     if (weightLogs.length < 2) {
       return '<p class="exercise-meta" style="margin:8px 0 0;">Добавьте минимум 2 замера веса для построения графика.</p>';
     }
@@ -202,5 +276,5 @@ window.FitLogProgress = (function () {
 
   function escapeAttr(str) { return escapeHtml(str); }
 
-  return { load: load, render: render };
+  return { load: load, render: render, recordWorkoutActivity: recordWorkoutActivity };
 })();

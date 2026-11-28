@@ -48,6 +48,8 @@ create table if not exists public.progress_logs (
   log_date date not null default current_date,
   weight_kg numeric(5,2),
   pullups_max integer,
+  completed_sets integer not null default 0,
+  volume_kg numeric(8,1) not null default 0,
   photo_url text,
   note text default '',
   created_at timestamptz default now()
