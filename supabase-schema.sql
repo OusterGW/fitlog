@@ -90,3 +90,12 @@ create policy "Authenticated users upload media" on storage.objects for insert
 drop policy if exists "Public read fitlog media" on storage.objects;
 create policy "Public read fitlog media" on storage.objects for select
   to public using (bucket_id = 'fitlog-media');
+
+
+-- Права доступа для роли authenticated (обязательно для работы RLS)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.profiles to authenticated;
+grant select, insert, update, delete on public.workout_days to authenticated;
+grant select, insert, update, delete on public.exercises to authenticated;
+grant select, insert, update, delete on public.progress_logs to authenticated;
+grant insert on public.bug_reports to authenticated;
