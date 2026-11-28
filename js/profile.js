@@ -13,15 +13,10 @@ window.FitLogProfile = (function () {
       ? '<img src="' + escapeAttr(profile.avatar_url) + '" alt="Аватар">'
       : '<span>' + escapeHtml(initials) + '</span>';
 
-    var roleHtml = profile.role_badge
-      ? '<span class="badge badge-blue">' + escapeHtml(profile.role_badge) + '</span>'
-      : '';
-
     root.innerHTML =
       '<div class="card profile-center">' +
       '  <div class="profile-avatar" id="profile-avatar-view" title="Открыть фото">' + avatarHtml + '</div>' +
       '  <h2 class="profile-name">' + escapeHtml(profile.display_name || 'Атлет') + '</h2>' +
-      roleHtml +
       '  <div class="profile-actions">' +
       '    <button type="button" class="btn btn-primary btn-edit" id="btn-edit-profile">Изменить</button>' +
       '    <button type="button" class="btn btn-danger btn-logout" id="btn-logout-profile">Выйти</button>' +

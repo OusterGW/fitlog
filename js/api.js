@@ -64,7 +64,6 @@ window.FitLogAPI = (function () {
       profile: {
         id: 'demo-user',
         display_name: 'Атлет',
-        role_badge: 'Атлет · 183 см',
         avatar_url: '',
         height_cm: 183
       },
@@ -74,7 +73,6 @@ window.FitLogAPI = (function () {
         { id: 'p-2', log_date: '2026-11-18', weight_kg: 60.0, pullups_max: 9, photo_url: '', note: 'Уверенный хват' },
         { id: 'p-3', log_date: '2026-11-27', weight_kg: 60.6, pullups_max: 10, photo_url: '', note: 'Готов к +2 кг в рюкзаке' }
       ],
-      bugs: [],
       signedIn: true
     };
     saveDemoState(initial);

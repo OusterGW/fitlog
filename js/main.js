@@ -72,56 +72,9 @@ window.FitLogMain = (function () {
 
     if (viewName === 'progress') FitLogProgress.render();
     window.scrollTo(0, 0);
-    if (viewName === 'bug') renderBugView();
     closeDropdown();
   }
 
-  function renderBugView() {
-    var root = document.getElementById('view-bug');
-    if (!root) return;
-    root.innerHTML =
-      '<div class="section-head"><h2 class="section-title">Отправить баг</h2></div>' +
-      '<div class="card">' +
-      '  <form id="bug-report-form">' +
-      '    <div class="field">' +
-      '      <label for="bug-text">Опишите проблему</label>' +
-      '      <textarea id="bug-text" placeholder="Что пошло не так и на каком экране..." required></textarea>' +
-      '    </div>' +
-      '    <button type="submit" class="btn btn-primary btn-block" id="btn-send-bug">Отправить</button>' +
-      '  </form>' +
-      '</div>';
-
-    document.getElementById('bug-report-form').addEventListener('submit', async function (e) {
-      e.preventDefault();
-      var text = document.getElementById('bug-text').value.trim();
-      if (!text) return;
-      var btn = document.getElementById('btn-send-bug');
-      btn.disabled = true;
-      try {
-        if (FitLogConfig.isDemoMode()) {
-          var state = FitLogAPI.getDemoState();
-          state.bugs.push({ id: Date.now(), description: text, created_at: new Date().toISOString() });
-          FitLogAPI.saveDemoState(state);
-        } else {
-          var client = await FitLogAPI.initClient();
-          await FitLogAPI.withTimeout(
-            client.from('bug_reports').insert({
-              user_id: currentUser ? currentUser.id : null,
-              description: text,
-              app_version: FitLogConfig.APP_VERSION
-            })
-          );
-        }
-        document.getElementById('bug-text').value = '';
-        toast('Отчёт отправлен. Спасибо!');
-        switchView('workouts');
-      } catch (err) {
-        toast('Не удалось отправить отчёт');
-      } finally {
-        btn.disabled = false;
-      }
-    });
-  }
 
   function closeDropdown() {
     var dd = document.getElementById('top-dropdown');
@@ -183,7 +136,6 @@ window.FitLogMain = (function () {
       profile = pRes.data || {
         id: user.id,
         display_name: (user.user_metadata && user.user_metadata.display_name) || 'Атлет',
-        role_badge: 'Атлет',
         avatar_url: ''
       };
     }
@@ -204,6 +156,7 @@ window.FitLogMain = (function () {
 
     var restored = 'workouts';
     try { restored = sessionStorage.getItem('fitlog_active_view') || 'workouts'; } catch (e) {}
+    if (restored === 'bug') restored = 'workouts';
     switchView(restored);
   }
 

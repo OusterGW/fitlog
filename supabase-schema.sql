@@ -4,7 +4,6 @@
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null default 'Атлет',
-  role_badge text not null default 'Атлет',
   avatar_url text,
   height_cm integer default 183,
   updated_at timestamptz default now()
@@ -67,17 +66,6 @@ alter table public.progress_logs enable row level security;
 drop policy if exists "Users manage own progress_logs" on public.progress_logs;
 create policy "Users manage own progress_logs" on public.progress_logs for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
-create table if not exists public.bug_reports (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid references auth.users(id) on delete set null,
-  description text not null,
-  app_version text default '1.0.0',
-  created_at timestamptz default now()
-);
-
-alter table public.bug_reports enable row level security;
-drop policy if exists "Users can insert bug_reports" on public.bug_reports;
-create policy "Users can insert bug_reports" on public.bug_reports for insert with check (auth.uid() = user_id);
 
 -- Storage bucket для аватаров и фото прогресса
 insert into storage.buckets (id, name, public) values ('fitlog-media', 'fitlog-media', true)
@@ -98,4 +86,3 @@ grant select, insert, update, delete on public.profiles to authenticated;
 grant select, insert, update, delete on public.workout_days to authenticated;
 grant select, insert, update, delete on public.exercises to authenticated;
 grant select, insert, update, delete on public.progress_logs to authenticated;
-grant insert on public.bug_reports to authenticated;
