@@ -13,28 +13,36 @@ window.FitLogAPI = (function () {
     ]);
   }
 
+  function loadScript(url) {
+    return new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = url;
+      script.async = true;
+      script.onload = function () {
+        if (window.supabase && window.supabase.createClient) {
+          resolve(window.supabase);
+        } else {
+          reject(new Error('SDK_INIT_FAILED'));
+        }
+      };
+      script.onerror = function () {
+        reject(new Error('SDK_LOAD_FAILED'));
+      };
+      document.head.appendChild(script);
+    });
+  }
+
   function loadSupabaseSDK() {
     if (window.supabase && window.supabase.createClient) {
       return Promise.resolve(window.supabase);
     }
+    var urls = [
+      'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js',
+      'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js'
+    ];
     return withTimeout(
-      new Promise(function (resolve, reject) {
-        var script = document.createElement('script');
-        script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
-        script.async = true;
-        script.onload = function () {
-          if (window.supabase && window.supabase.createClient) {
-            resolve(window.supabase);
-          } else {
-            reject(new Error('SDK_INIT_FAILED'));
-          }
-        };
-        script.onerror = function () {
-          reject(new Error('SDK_LOAD_FAILED'));
-        };
-        document.head.appendChild(script);
-      }),
-      FitLogConfig.SUPABASE_TIMEOUT_MS
+      loadScript(urls[0]).catch(function () { return loadScript(urls[1]); }),
+      12000
     );
   }
 

@@ -211,6 +211,8 @@ window.FitLogMain = (function () {
         await client.auth.signOut();
       } catch (e) {}
     }
+    try { localStorage.removeItem('sb-' + (FitLogConfig.SUPABASE_URL.split('//')[1] || '').split('.')[0] + '-auth-token'); } catch (e) {}
+    document.getElementById('splash-screen').classList.add('hidden');
     document.getElementById('app-shell').classList.add('hidden');
     document.getElementById('auth-screen').classList.remove('hidden');
     toast('Вы вышли из аккаунта');
@@ -250,6 +252,17 @@ window.FitLogMain = (function () {
       }
     } catch (err) {
       spinner.classList.add('hidden');
+      var errText = errBox.querySelector('.splash-error-text');
+      if (errText) {
+        var msg = (err && err.message) || '';
+        if (msg === 'TIMEOUT') {
+          errText.textContent = 'Сервер не отвечает дольше 8 секунд. Проверьте соединение или войдите заново.';
+        } else if (msg === 'SDK_LOAD_FAILED' || msg === 'SDK_INIT_FAILED') {
+          errText.textContent = 'Не удалось загрузить библиотеку Supabase. Проверьте интернет или отключите блокировщик.';
+        } else {
+          errText.textContent = 'Ошибка подключения: ' + (msg || 'неизвестная ошибка');
+        }
+      }
       errBox.classList.remove('hidden');
     }
   }
