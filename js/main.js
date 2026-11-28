@@ -187,8 +187,14 @@ window.FitLogMain = (function () {
       };
     }
 
-    await FitLogWorkouts.load(user.id, function () { FitLogProgress.render(); });
-    await FitLogProgress.load(user.id);
+    try {
+      await FitLogWorkouts.load(user.id, function () { FitLogProgress.render(); });
+    } catch (e) {
+      toast('Не удалось загрузить тренировки: проверьте SQL-схему');
+    }
+    try {
+      await FitLogProgress.load(user.id);
+    } catch (e) {}
     FitLogProfile.render(profile, handleLogout);
 
     document.getElementById('auth-screen').classList.add('hidden');

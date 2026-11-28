@@ -40,10 +40,8 @@ window.FitLogAPI = (function () {
       'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js',
       'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js'
     ];
-    return withTimeout(
-      loadScript(urls[0]).catch(function () { return loadScript(urls[1]); }),
-      12000
-    );
+    return withTimeout(loadScript(urls[0]), 3500)
+      .catch(function () { return withTimeout(loadScript(urls[1]), 6000); });
   }
 
   async function initClient() {

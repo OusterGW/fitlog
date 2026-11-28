@@ -25,6 +25,7 @@ button, input, textarea, select, option {
 
 button {
   cursor: pointer;
+  touch-action: manipulation;
   border: none;
   background: none;
   padding: 0;

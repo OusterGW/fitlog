@@ -61,6 +61,7 @@ window.FitLogAuth = (function () {
         }
 
         submitBtn.disabled = true;
+        submitBtn.textContent = mode === 'register' ? 'Создание...' : 'Вход...';
         try {
           if (FitLogConfig.isDemoMode()) {
             var state = FitLogAPI.getDemoState();
@@ -68,7 +69,7 @@ window.FitLogAuth = (function () {
             state.user.email = email;
             if (mode === 'register' && name) state.profile.display_name = name;
             FitLogAPI.saveDemoState(state);
-            onSuccess(state.user);
+            await onSuccess(state.user);
             return;
           }
 
@@ -76,7 +77,7 @@ window.FitLogAuth = (function () {
           if (mode === 'login') {
             var res = await FitLogAPI.withTimeout(client.auth.signInWithPassword({ email: email, password: password }));
             if (res.error) throw res.error;
-            onSuccess(res.data.user);
+            await onSuccess(res.data.user);
           } else {
             var reg = await FitLogAPI.withTimeout(
               client.auth.signUp({
@@ -89,13 +90,14 @@ window.FitLogAuth = (function () {
             if (!reg.data.session) {
               showNotice('Мы отправили письмо для подтверждения почты. Подтвердите адрес и войдите.', true);
             } else {
-              onSuccess(reg.data.user);
+              await onSuccess(reg.data.user);
             }
           }
         } catch (err) {
           showNotice(FitLogAPI.translateAuthError(err && err.message));
         } finally {
           submitBtn.disabled = false;
+          submitBtn.textContent = mode === 'register' ? 'Создать аккаунт' : 'Войти';
         }
       });
     }
