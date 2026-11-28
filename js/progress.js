@@ -65,9 +65,8 @@ window.FitLogProgress = (function () {
           pullups_max: nextPullups,
           note: nextNote
         }).eq('id', existing.id).select().single();
-        if (!up.error && up.data) {
-          Object.assign(existing, up.data);
-        }
+        if (up.error) throw up.error;
+        if (up.data) Object.assign(existing, up.data);
       } else {
         var ins = await client.from('progress_logs').insert({
           user_id: uid,
@@ -77,10 +76,13 @@ window.FitLogProgress = (function () {
           pullups_max: stats.maxPullups || null,
           note: 'Авто: ' + stats.doneSets + ' подх. · ' + stats.volumeKg + ' кг'
         }).select().single();
-        if (!ins.error && ins.data) logs.push(ins.data);
+        if (ins.error) throw ins.error;
+        if (ins.data) logs.push(ins.data);
       }
       render();
-    } catch (e) {}
+    } catch (e) {
+      FitLogMain.toast('Ошибка записи прогресса: ' + (e && e.message ? e.message : 'проверьте SQL'));
+    }
   }
 
   function render() {

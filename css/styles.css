@@ -6,7 +6,8 @@
 html, body {
   margin: 0;
   padding: 0;
-  min-height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
   background-color: var(--bg);
   background-image: var(--bg-glow);
   background-repeat: no-repeat;
@@ -819,10 +820,12 @@ input[type="number"]::-webkit-outer-spin-button {
   right: 0;
   bottom: 0;
   z-index: 130;
-  padding: 0 16px calc(12px + env(safe-area-inset-bottom));
+  padding: 0 16px max(14px, env(safe-area-inset-bottom));
   pointer-events: none;
   display: flex;
   justify-content: center;
+  transform: translate3d(0, 0, 0);
+  -webkit-transform: translate3d(0, 0, 0);
 }
 
 .bottom-dock {

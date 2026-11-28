@@ -71,6 +71,7 @@ window.FitLogMain = (function () {
     }
 
     if (viewName === 'progress') FitLogProgress.render();
+    window.scrollTo(0, 0);
     if (viewName === 'bug') renderBugView();
     closeDropdown();
   }
