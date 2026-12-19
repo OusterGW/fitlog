@@ -1,12 +1,7 @@
 {
-  "name": "FitLog — Трекер тренировок",
   "short_name": "FitLog",
-  "description": "Минималистичный трекер тренировок, подходов и прогресса в стиле Apple HIG.",
-  "start_url": "./index.html",
-  "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#f5f5f7",
-  "theme_color": "#f5f5f7",
+  "name": "FitLog — Трекер тренировок",
+  "description": "Минималистичный трекер тренировок, подходов и прогресса",
   "icons": [
     {
       "src": "icon.png",
@@ -14,5 +9,10 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
-  ]
+  ],
+  "start_url": "./index.html",
+  "background_color": "#f2f2f7",
+  "theme_color": "#f2f2f7",
+  "display": "standalone",
+  "orientation": "portrait"
 }

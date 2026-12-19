@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>FitLog — Перенаправление...</title>
+  <script>
+    (function () {
+      var path = window.location.pathname || '/';
+      var parts = path.split('/').filter(Boolean);
+      var isGhPages = window.location.hostname.endsWith('github.io') && parts.length > 0;
+      var base = isGhPages ? '/' + parts[0] + '/index.html' : './index.html';
+      var q = window.location.search || '';
+      var h = window.location.hash || '';
+      window.location.replace(base + q + h);
+    })();
+  </script>
+</head>
+<body></body>
+</html>
