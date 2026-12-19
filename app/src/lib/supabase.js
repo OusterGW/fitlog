@@ -1,9 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
 
 export const SUPABASE_URL =
-  import.meta.env.VITE_SUPABASE_URL || 'https://izbayhjruoqrcyyfrhdx.supabase.co';
+  import.meta.env.VITE_SUPABASE_URL || 'https://dxxrjisscjoaugsnglkr.supabase.co';
 export const SUPABASE_KEY =
-  import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_-VEBzCHjzpBHk0o8u__Iag_6u6KYPN5';
+  import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_bqOb_9qGEMV3i0uScrIJ5w_ACYS7NLq';
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: {
