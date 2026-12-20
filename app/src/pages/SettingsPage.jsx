@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Bell,
   Bug,
   Camera,
   ChevronRight,
@@ -32,6 +33,18 @@ import {
 } from '../lib/supabase';
 import { isIosDevice, logAppActivity } from '../services/analytics';
 import {
+  DEFAULT_REMINDER,
+  WEEKDAYS,
+  detectTimezone,
+  formatReminderSummary,
+  getActivePushSubscription,
+  getNotificationCapabilities,
+  saveWorkoutReminder,
+  sendTestNotification,
+  subscribePush,
+  unsubscribePush
+} from '../services/notifications';
+import {
   AVATARS_BUCKET,
   BUG_MEDIA_BUCKET,
   compressImage,
@@ -56,6 +69,8 @@ export default function SettingsPage({
   onChangeTheme,
   autoRestTimer,
   onToggleAutoRestTimer,
+  workoutReminder = DEFAULT_REMINDER,
+  onChangeWorkoutReminder,
   myBugs = [],
   bugComments = {},
   onChangeDaysLocal,
@@ -99,6 +114,18 @@ export default function SettingsPage({
 
   const [aboutOpen, setAboutOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+
+  // Workout reminders sheet
+  const [reminderSheetOpen, setReminderSheetOpen] = useState(false);
+  const [draftReminderEnabled, setDraftReminderEnabled] = useState(false);
+  const [draftReminderDays, setDraftReminderDays] = useState(DEFAULT_REMINDER.days_of_week);
+  const [draftReminderTime, setDraftReminderTime] = useState(DEFAULT_REMINDER.reminder_time);
+  const [draftReminderMessage, setDraftReminderMessage] = useState(DEFAULT_REMINDER.message);
+  const [draftReminderTimezone, setDraftReminderTimezone] = useState(detectTimezone);
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [savingReminder, setSavingReminder] = useState(false);
+  const [testingNotification, setTestingNotification] = useState(false);
+  const reminderInFlightRef = useRef(false);
 
   const cropFileSrcRef = useRef(cropFileSrc);
   cropFileSrcRef.current = cropFileSrc;
@@ -436,10 +463,115 @@ export default function SettingsPage({
     }
   };
 
+  const openReminderSheet = () => {
+    const src = workoutReminder || DEFAULT_REMINDER;
+    setDraftReminderEnabled(Boolean(src.enabled));
+    setDraftReminderDays(
+      Array.isArray(src.days_of_week) && src.days_of_week.length
+        ? [...src.days_of_week]
+        : [...DEFAULT_REMINDER.days_of_week]
+    );
+    setDraftReminderTime(src.reminder_time || DEFAULT_REMINDER.reminder_time);
+    setDraftReminderMessage(src.message || DEFAULT_REMINDER.message);
+    setDraftReminderTimezone(src.timezone || detectTimezone());
+    setReminderSheetOpen(true);
+    getActivePushSubscription()
+      .then(sub => setPushSubscribed(Boolean(sub)))
+      .catch(() => setPushSubscribed(false));
+  };
+
+  const toggleReminderDay = dayId => {
+    setDraftReminderDays(prev =>
+      prev.includes(dayId)
+        ? prev.filter(d => d !== dayId)
+        : [...prev, dayId].sort((a, b) => a - b)
+    );
+  };
+
+  const handleSaveReminder = async () => {
+    if (reminderInFlightRef.current || savingReminder || !currentUser?.id) return;
+    if (draftReminderEnabled && draftReminderDays.length === 0) {
+      onShowToast?.('Выберите хотя бы один день недели');
+      return;
+    }
+
+    reminderInFlightRef.current = true;
+    setSavingReminder(true);
+    try {
+      const tz = detectTimezone() || draftReminderTimezone || 'UTC';
+      const nextPayload = {
+        enabled: draftReminderEnabled,
+        days_of_week: draftReminderDays.length ? draftReminderDays : DEFAULT_REMINDER.days_of_week,
+        reminder_time: draftReminderTime || DEFAULT_REMINDER.reminder_time,
+        timezone: tz,
+        message: draftReminderMessage.trim() || DEFAULT_REMINDER.message
+      };
+
+      let pushRes = null;
+      if (draftReminderEnabled) {
+        pushRes = await subscribePush(currentUser.id);
+        setPushSubscribed(pushRes?.mode === 'push');
+      }
+
+      const saved = await saveWorkoutReminder(currentUser.id, nextPayload);
+
+      if (!draftReminderEnabled) {
+        await unsubscribePush(currentUser.id);
+        setPushSubscribed(false);
+      }
+
+      onChangeWorkoutReminder?.(saved);
+      logAppActivity(currentUser.id, 'reminder_save', saved.enabled ? saved.reminder_time : 'off');
+      setReminderSheetOpen(false);
+
+      if (!saved.enabled) {
+        onShowToast?.('Напоминания выключены');
+      } else if (pushRes?.reason === 'denied') {
+        onShowToast?.('Расписание сохранено, но уведомления запрещены в браузере');
+      } else if (pushRes?.reason === 'unsupported') {
+        const caps = getNotificationCapabilities();
+        onShowToast?.(
+          caps.iosNeedsHomeScreen
+            ? 'Сохранено. На iPhone добавь FitLog на экран «Домой» для уведомлений'
+            : 'Расписание сохранено (браузер без поддержки уведомлений)'
+        );
+      } else if (pushRes?.mode === 'push') {
+        onShowToast?.('Напоминания и Web Push включены');
+      } else {
+        onShowToast?.('Напоминания включены');
+      }
+    } catch (err) {
+      onShowToast?.(err?.message || 'Не удалось сохранить напоминания');
+    } finally {
+      reminderInFlightRef.current = false;
+      setSavingReminder(false);
+    }
+  };
+
+  const handleTestNotification = async () => {
+    if (testingNotification || savingReminder) return;
+    setTestingNotification(true);
+    try {
+      const res = await sendTestNotification(currentUser?.id, {
+        message: draftReminderMessage.trim() || DEFAULT_REMINDER.message
+      });
+      if (res?.mode === 'push') {
+        onShowToast?.('Тестовый Web Push отправлен');
+      } else {
+        onShowToast?.('Тестовое уведомление отправлено');
+      }
+    } catch (err) {
+      onShowToast?.(err?.message || 'Не удалось отправить уведомление');
+    } finally {
+      setTestingNotification(false);
+    }
+  };
+
   const handleSignOut = async () => {
     if (signingOut) return;
     setSigningOut(true);
     try {
+      await unsubscribePush(currentUser?.id).catch(() => {});
       const { error } = await withTimeout(supabase.auth.signOut(), 10000);
       if (error) {
         onShowToast?.('Ошибка выхода: ' + error.message);
@@ -533,6 +665,19 @@ export default function SettingsPage({
             label="Автотаймер отдыха"
           />
         </div>
+
+        <button type="button" className="ios-row" onClick={openReminderSheet}>
+          <div className="ios-row-left">
+            <div className="ios-row-icon" style={{ background: 'var(--red)' }}>
+              <Bell size={16} />
+            </div>
+            <div className="ios-row-text">
+              <div className="ios-row-title">Напоминания о тренировках</div>
+              <div className="ios-row-sub">{formatReminderSummary(workoutReminder)}</div>
+            </div>
+          </div>
+          <ChevronRight size={18} color="var(--muted)" />
+        </button>
 
         <button
           type="button"
@@ -1110,6 +1255,131 @@ export default function SettingsPage({
             </a>
           </div>
         </div>
+      </BottomSheet>
+
+      {/* Workout Reminders Sheet */}
+      <BottomSheet
+        open={reminderSheetOpen}
+        onClose={() => !savingReminder && setReminderSheetOpen(false)}
+        title="Напоминания"
+        rightExtra={
+          <button
+            type="button"
+            className="sheet-save-btn"
+            onClick={handleSaveReminder}
+            disabled={savingReminder}
+          >
+            {savingReminder ? '...' : 'Сохранить'}
+          </button>
+        }
+      >
+        {(() => {
+          const caps = getNotificationCapabilities();
+          let noticeText = 'После сохранения браузер запросит разрешение на уведомления.';
+          if (caps.iosNeedsHomeScreen) {
+            noticeText =
+              'На iPhone системные уведомления работают только в приложении на экране «Домой»: Safari → Поделиться → На экран «Домой».';
+          } else if (caps.permission === 'denied') {
+            noticeText =
+              'Уведомления запрещены в этом браузере. Разрешите их в настройках сайта, чтобы получать напоминания.';
+          } else if (!caps.supported) {
+            noticeText = 'Этот браузер не поддерживает уведомления.';
+          } else if (!caps.vapidConfigured) {
+            noticeText =
+              'Локальные напоминания активны при открытом приложении. Для фонового Web Push подключите VAPID-ключ и Edge Function в Supabase.';
+          } else if (pushSubscribed) {
+            noticeText =
+              'Web Push на этом устройстве активен — напоминания придут даже при закрытой вкладке.';
+          }
+
+          return (
+            <div className="stack">
+              <div className="ios-group" style={{ marginBottom: 0 }}>
+                <div className="ios-row">
+                  <div className="ios-row-left">
+                    <div className="ios-row-icon" style={{ background: 'var(--red)' }}>
+                      <Bell size={16} />
+                    </div>
+                    <div className="ios-row-text">
+                      <div className="ios-row-title">Напоминать о тренировках</div>
+                      <div className="ios-row-sub">
+                        {draftReminderEnabled ? 'По выбранным дням' : 'Напоминания отключены'}
+                      </div>
+                    </div>
+                  </div>
+                  <IosSwitch
+                    checked={draftReminderEnabled}
+                    onChange={setDraftReminderEnabled}
+                    label="Напоминать о тренировках"
+                  />
+                </div>
+              </div>
+
+              <div className={`expand-wrap ${draftReminderEnabled ? 'is-open' : ''}`}>
+                <div className="expand-inner">
+                  <div className="stack" style={{ paddingTop: 2 }}>
+                    <div className="notice-box">{noticeText}</div>
+
+                    <div className="field">
+                      <label>Дни недели</label>
+                      <div className="weekday-grid">
+                        {WEEKDAYS.map(day => {
+                          const active = draftReminderDays.includes(day.id);
+                          return (
+                            <button
+                              key={day.id}
+                              type="button"
+                              className={`weekday-chip ${active ? 'active' : ''}`}
+                              aria-pressed={active}
+                              onClick={() => toggleReminderDay(day.id)}
+                            >
+                              {day.short}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="field">
+                      <label>Время напоминания</label>
+                      <input
+                        type="time"
+                        className="input time-input"
+                        value={draftReminderTime}
+                        onChange={e => setDraftReminderTime(e.target.value || DEFAULT_REMINDER.reminder_time)}
+                      />
+                      <span style={{ fontSize: 12, color: 'var(--muted)', paddingLeft: 4 }}>
+                        Часовой пояс: {draftReminderTimezone}
+                      </span>
+                    </div>
+
+                    <div className="field">
+                      <label>Текст уведомления</label>
+                      <input
+                        type="text"
+                        className="input"
+                        maxLength={160}
+                        placeholder={DEFAULT_REMINDER.message}
+                        value={draftReminderMessage}
+                        onChange={e => setDraftReminderMessage(e.target.value)}
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      className="btn soft"
+                      onClick={handleTestNotification}
+                      disabled={testingNotification || savingReminder}
+                    >
+                      <Bell size={16} />
+                      <span>{testingNotification ? 'Отправка...' : 'Проверить уведомление'}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </BottomSheet>
 
       <ImageCropModal

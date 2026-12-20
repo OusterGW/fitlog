@@ -388,13 +388,31 @@ body.sheet-open {
 .edit-toolbar {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
+  width: 100%;
 }
 
 .edit-toolbar .btn {
+  flex: 1 1 calc(50% - 4px);
+  min-width: 0;
+  padding: 0 10px;
+  gap: 6px;
+  font-size: 13.5px;
+  white-space: nowrap;
   opacity: 0;
   transform: translateY(-4px) scale(0.96);
   transition: transform 0.3s var(--ease-ios), opacity 0.24s ease;
+}
+
+@media (min-width: 600px) {
+  .edit-toolbar {
+    flex-wrap: nowrap;
+  }
+
+  .edit-toolbar .btn {
+    flex: 1 1 auto;
+  }
 }
 
 .expand-wrap.is-open .edit-toolbar .btn {
@@ -467,14 +485,6 @@ body.sheet-open {
 
 .fit-card.is-tappable:active {
   transform: scale(0.985);
-}
-
-.fit-card.is-active-glow {
-  box-shadow: 0 0 0 1px rgba(0, 122, 255, 0.32), var(--card-shadow);
-}
-
-.fit-card.is-done-glow {
-  box-shadow: 0 0 0 1px rgba(52, 199, 89, 0.32), var(--card-shadow);
 }
 
 /* Summary Progress Card */
@@ -1807,6 +1817,50 @@ body.sheet-open .dock-wrap.dock-hidden {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* Workout Reminders */
+.weekday-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.weekday-chip {
+  height: 40px;
+  border-radius: 12px;
+  background: var(--subtle);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s var(--ease-ios), background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.weekday-chip:active {
+  transform: scale(0.94);
+}
+
+.weekday-chip.active {
+  background: var(--accent);
+  color: var(--accent-text);
+  box-shadow: 0 3px 12px rgba(0, 122, 255, 0.28);
+}
+
+.notice-box {
+  background: var(--subtle);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.42;
+  color: var(--text-secondary);
+}
+
+.time-input {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
 }
 
 .hidden {

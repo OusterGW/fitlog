@@ -5,6 +5,12 @@ import Toast from './components/Toast';
 import { supabase, translateAuthError, withTimeout } from './lib/supabase';
 import WorkoutsPage from './pages/WorkoutsPage';
 import { logAppActivity, recordAppVisit } from './services/analytics';
+import {
+  DEFAULT_REMINDER,
+  checkAndFireLocalReminder,
+  clearReminderLocalCache,
+  fetchWorkoutReminder
+} from './services/notifications';
 import { fetchProgressLogs, syncWorkoutActivityLog } from './services/progress';
 import { ensureServiceWorker, subscribeSwNavigate } from './services/sw';
 import { fetchWorkouts } from './services/workouts';
@@ -90,6 +96,7 @@ export default function App() {
   const [progressLoaded, setProgressLoaded] = useState(false);
   const [myBugs, setMyBugs] = useState([]);
   const [bugComments, setBugComments] = useState({});
+  const [workoutReminder, setWorkoutReminder] = useState(DEFAULT_REMINDER);
 
   const activeUserIdRef = useRef(null);
   const bootstrappedUserIdRef = useRef(null);
@@ -358,6 +365,26 @@ export default function App() {
     } catch (e) {}
   }, []);
 
+  const loadReminderData = useCallback(async userId => {
+    if (!userId) return;
+    try {
+      const next = await fetchWorkoutReminder(userId);
+      if (activeUserIdRef.current !== userId) return;
+      setWorkoutReminder(next);
+      writeBootstrapCache(userId, { reminder: next });
+    } catch (e) {}
+  }, []);
+
+  const handleReminderChange = useCallback(
+    nextReminder => {
+      setWorkoutReminder(nextReminder);
+      if (user?.id) {
+        writeBootstrapCache(user.id, { reminder: nextReminder });
+      }
+    },
+    [user?.id]
+  );
+
   // Auth listener with deduplicated SIGNED_IN & full state/cache reset on sign out / switch
   useEffect(() => {
     let active = true;
@@ -365,6 +392,7 @@ export default function App() {
     const resetSessionState = (prevUid, clearCache = true) => {
       if (clearCache && prevUid) {
         removeBootstrapCache(prevUid);
+        clearReminderLocalCache(prevUid);
       }
       setProfile(null);
       setDays([]);
@@ -375,6 +403,7 @@ export default function App() {
       setProgressLoaded(false);
       setMyBugs([]);
       setBugComments({});
+      setWorkoutReminder(DEFAULT_REMINDER);
       setLightboxState({ images: [], index: 0 });
       setRecoveryOpen(false);
     };
@@ -407,13 +436,17 @@ export default function App() {
             );
             setProgressLoaded(true);
           }
+          if (cached.reminder) {
+            setWorkoutReminder(cached.reminder);
+          }
           setAuthReady(true);
         }
 
         await Promise.all([
           loadMyProfile(u),
           loadWorkoutsData(u.id),
-          loadProgressData(u.id)
+          loadProgressData(u.id),
+          loadReminderData(u.id)
         ]);
         if (!active) return;
         if (!cached) setAuthReady(true);
@@ -459,7 +492,8 @@ export default function App() {
         await Promise.all([
           loadMyProfile(nextUser),
           loadWorkoutsData(nextUser.id),
-          loadProgressData(nextUser.id)
+          loadProgressData(nextUser.id),
+          loadReminderData(nextUser.id)
         ]);
         if (!active) return;
         setAuthReady(true);
@@ -499,6 +533,15 @@ export default function App() {
     },
     [user?.id]
   );
+
+  useEffect(() => {
+    if (!user?.id || !workoutReminder?.enabled) return undefined;
+    checkAndFireLocalReminder(user.id, workoutReminder);
+    const id = setInterval(() => {
+      checkAndFireLocalReminder(user.id, workoutReminder);
+    }, 60_000);
+    return () => clearInterval(id);
+  }, [user?.id, workoutReminder]);
 
   const handleSelectDay = useCallback(
     dayId => {
@@ -642,6 +685,8 @@ export default function App() {
                   onChangeTheme={setThemeMode}
                   autoRestTimer={autoRestTimer}
                   onToggleAutoRestTimer={handleToggleAutoRestTimer}
+                  workoutReminder={workoutReminder}
+                  onChangeWorkoutReminder={handleReminderChange}
                   myBugs={myBugs}
                   bugComments={bugComments}
                   onChangeDaysLocal={handleDaysChangeLocal}

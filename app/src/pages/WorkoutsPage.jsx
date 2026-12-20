@@ -1,15 +1,23 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowUpFromLine,
+  BicepsFlexed,
   Check,
   ChevronDown,
   ChevronUp,
   Dumbbell,
+  Flame,
+  Footprints,
+  HeartPulse,
   Minus,
+  Mountain,
   Pencil,
   Plus,
   RotateCcw,
+  Shield,
   Timer,
-  Trash2
+  Trash2,
+  Zap
 } from 'lucide-react';
 import BottomSheet from '../components/BottomSheet';
 import {
@@ -41,6 +49,21 @@ function getMuscleBadgeTone(group) {
   if (group === 'Пресс' || group === 'Выносливость') return 'green';
   if (group === 'Ноги') return 'purple';
   return 'gray';
+}
+
+const MUSCLE_ICONS = {
+  'Спина': ArrowUpFromLine,
+  'Грудь': Shield,
+  'Плечи': Mountain,
+  'Ноги': Footprints,
+  'Бицепс': BicepsFlexed,
+  'Трицепс': Zap,
+  'Пресс': Flame,
+  'Выносливость': HeartPulse
+};
+
+function getMuscleIcon(group) {
+  return MUSCLE_ICONS[group] || Dumbbell;
 }
 
 export default function WorkoutsPage({
@@ -621,7 +644,7 @@ export default function WorkoutsPage({
         >
           {/* Day Progress Summary */}
           {activeDay && (
-            <div className={`fit-card ${dayComp.total > 0 && dayComp.pct === 100 ? 'is-done-glow' : ''}`}>
+            <div className="fit-card">
               <div className="summary-top">
                 <div className="summary-title">{activeDay.focus || activeDay.title}</div>
                 <div className="summary-meta">
@@ -641,7 +664,7 @@ export default function WorkoutsPage({
           )}
 
           {/* Rest Timer */}
-          <div className={`fit-card ${timerLeft > 0 ? 'is-active-glow' : ''}`}>
+          <div className="fit-card">
             <div className="timer-row">
               <div className="timer-left">
                 <div className="timer-icon-box">
@@ -694,12 +717,12 @@ export default function WorkoutsPage({
           ) : (
             activeDay.exercises.map((ex, exIdx) => {
               const sets = Array.isArray(ex.sets_data) ? ex.sets_data : [];
-              const allDone = sets.length > 0 && sets.every(s => s?.done);
+              const MuscleIcon = getMuscleIcon(ex.muscle_group);
 
               return (
                 <article
                   key={ex.id}
-                  className={`fit-card is-entering ${allDone ? 'is-done-glow' : ''}`}
+                  className="fit-card is-entering"
                   style={{ '--enter-delay': `${Math.min(exIdx * 40, 200)}ms` }}
                 >
                   <div className="exercise-head">
@@ -707,7 +730,8 @@ export default function WorkoutsPage({
                       <h3 className="exercise-title">{ex.name}</h3>
                       <div className="exercise-meta">
                         <span className={`badge ${getMuscleBadgeTone(ex.muscle_group)}`}>
-                          {ex.muscle_group}
+                          <MuscleIcon size={12} strokeWidth={2.2} aria-hidden="true" />
+                          <span>{ex.muscle_group}</span>
                         </span>
                         <span>
                           {ex.target_sets} × {ex.target_reps}

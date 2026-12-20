@@ -27,7 +27,11 @@
 │   ├── 02_workouts.sql
 │   ├── 03_progress_logs.sql
 │   ├── 04_feedback_and_analytics.sql
-│   └── 05_storage.sql
+│   ├── 05_storage.sql
+│   └── 06_notifications.sql
+├── supabase/
+│   └── functions/
+│       └── send-workout-reminders/
 ├── manifest.json
 ├── sw.js
 └── vite.config.js
@@ -41,9 +45,15 @@
    - `sql/03_progress_logs.sql`
    - `sql/04_feedback_and_analytics.sql`
    - `sql/05_storage.sql`
+   - `sql/06_notifications.sql`
 2. При необходимости переопределите ключи через переменные окружения Vite:
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY` (только публичный `anon` / `sb_publishable_...` ключ; никогда не используйте `service_role` на клиенте).
+   - `VITE_VAPID_PUBLIC_KEY` (публичный VAPID-ключ для фоновых Web Push уведомлений).
+3. Для фоновой отправки напоминаний при закрытом приложении:
+   - задеплойте Edge Function `supabase/functions/send-workout-reminders`;
+   - задайте в Supabase Secrets переменные `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CRON_SECRET`;
+   - настройте `pg_cron` (шаблон запроса есть в конце `sql/06_notifications.sql`).
 3. Установка и сборка (готово для **GitHub Pages** / статического хостинга):
    ```bash
    npm install

@@ -1,5 +1,5 @@
-// FitLog Service Worker v1 (React/Vite Assets + Offline Cache)
-const SHELL_CACHE = 'fitlog-shell-v1';
+// FitLog Service Worker v2 (React/Vite Assets + Offline Cache + Push)
+const SHELL_CACHE = 'fitlog-shell-v2';
 const ASSETS_CACHE = 'fitlog-assets-v1';
 const MEDIA_CACHE = 'fitlog-media-v1';
 const MAX_ASSET_CACHE_ENTRIES = 60;
@@ -119,6 +119,35 @@ self.addEventListener('fetch', event => {
       return new Response('Offline', { status: 503, statusText: 'Offline' });
     }
   })());
+});
+
+self.addEventListener('push', event => {
+  let payload = {};
+  if (event.data) {
+    try {
+      payload = event.data.json() || {};
+    } catch (e) {
+      const text = event.data.text ? event.data.text() : '';
+      payload = { body: text };
+    }
+  }
+
+  const title = payload.title || 'FitLog · Время тренировки';
+  const body = payload.body || 'Пора на тренировку! Открой FitLog и отметь подходы.';
+  const page = payload.page || 'workouts';
+  const day = payload.day || null;
+  const url = payload.url || `./index.html?page=${encodeURIComponent(page)}${day ? `&day=${encodeURIComponent(day)}` : ''}`;
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: './icon.png',
+      badge: './icon.png',
+      tag: payload.tag || 'fitlog-workout-reminder',
+      renotify: true,
+      data: { page, day, url }
+    })
+  );
 });
 
 self.addEventListener('notificationclick', event => {
